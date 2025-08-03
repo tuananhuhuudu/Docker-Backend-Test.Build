@@ -1,0 +1,10 @@
+1. service : là phân khai báo cáo dịch vụ(container) mà Docker Compose sẽ quản lý và chạy 
+  Hiểu đơn giản :
+    Trong một hệ thống , mày có thể có nhiều thành phần :
+      db  :database 
+      backend : ứng dụng fastapi 
+      frontend : ...
+      redis : (nếu cần cache)
+  Tất cả những thứ đó được gọi là service 
+    Trong file dockercompose.yml , service : là mở đầu cho danh sách các thành phần trong container 
+    
