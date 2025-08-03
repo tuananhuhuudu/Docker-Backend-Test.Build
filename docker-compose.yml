@@ -1,43 +1,46 @@
 services:
   db:
-    container_name: drl_db 
-    image: mysql 
+    container_name: drl_db               # Đặt tên container DB là "drl_db" (dễ nhớ, tránh bị Docker tự đặt tên dài)
+    image: mysql                         # Sử dụng image MySQL (mặc định là bản mới nhất). Có thể đổi thành "mysql:8.0" để cố định version
     volumes:
-      - ./database/data:/var/lib/mysql
+      - ./database/data:/var/lib/mysql   # Map thư mục ./database/data (trên máy host) vào /var/lib/mysql (trong container)
+                                         # => Giúp dữ liệu MySQL không bị mất khi container bị xóa (lưu persistent data)
     env_file:
-      - ./database/.env 
+      - ./database/.env                  # Load biến môi trường từ file .env (chứa MYSQL_ROOT_PASSWORD, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD)
     ports:
-      - "3307:3306"
-    restart: unless-stopped
-    healthcheck:
+      - "3307:3306"                      # Map port 3306 (container) ra port 3307 (host). 
+                                         # => Kết nối MySQL qua localhost:3307 từ bên ngoài
+    restart: unless-stopped              # Container sẽ tự khởi động lại trừ khi bạn dừng bằng tay (docker stop)
+    healthcheck:                         # Healthcheck để đảm bảo DB khởi động xong rồi mới cho backend kết nối
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
-      interval: 5s
-      timeout: 10s
-      retries: 5
-
+      interval: 5s                       # Kiểm tra mỗi 5 giây
+      timeout: 10s                       # Thời gian tối đa chờ kết quả
+      retries: 5                         # Thử lại 5 lần trước khi đánh dấu container là "unhealthy"
     networks:
-      - fast_api 
-    
+      - fast_api                         # Đặt DB vào network "fast_api" (container backend có thể kết nối qua tên "drl_db")
+
   backend:
-    container_name: drl_backend
+    container_name: drl_backend          # Đặt tên container backend là "drl_backend"
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: ./backend                 # Build image từ thư mục ./backend
+      dockerfile: Dockerfile             # Sử dụng Dockerfile trong thư mục backend
     env_file:
-      - ./backend/.env 
+      - ./backend/.env                   # Load biến môi trường (API keys, config...)
     volumes:
-      - ./backend:/backend
-      - ./backend/requirements.txt:/backend/requirements.txt
+      - ./backend:/backend               # Map toàn bộ thư mục backend trên máy vào container (hỗ trợ hot-reload)
+      - ./backend/requirements.txt:/backend/requirements.txt # Đảm bảo file requirements.txt luôn đồng bộ
     ports:
-      - "8000:8000"
-    restart: always 
+      - "8000:8000"                      # Map port 8000 (container) ra 8000 (host) => Truy cập API tại http://localhost:8000
+    restart: always                      # Luôn restart backend nếu nó bị crash
     depends_on:
       db:
-        condition: service_healthy
-    command: "uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+        condition: service_healthy       # Chỉ khởi động backend khi DB đã sẵn sàng (dựa trên healthcheck ở trên)
+    command: "uvicorn main:app --host 0.0.0.0 --port 8000 --reload"  
+                                         # Lệnh chạy ứng dụng backend (FastAPI + uvicorn)
+                                         # --reload: Tự động reload khi code thay đổi (chỉ dùng dev, không nên để production)
     networks:
-      - fast_api
-  
+      - fast_api                         # Cho backend vào cùng network "fast_api" với DB (để backend kết nối DB qua "drl_db")
+
 networks:
   fast_api:
-    driver: bridge
+    driver: bridge                       # Tạo 1 bridge network riêng cho các service giao tiếp nội bộ
